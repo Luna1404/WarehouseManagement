@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${pageTitle} + ' — Warehouse Pro'">Sản phẩm — Warehouse Pro</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link th:href="@{/css/warehouse.css}" rel="stylesheet">
+</head>
+<body>
+
+<div class="wms-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="wms-sidebar">
+        <a th:href="@{/products}" class="wms-brand">
+            <div class="wms-brand-icon">
+                <i class="bi bi-boxes"></i>
+            </div>
+            <div>
+                <div class="wms-brand-title">Warehouse Pro</div>
+                <div class="wms-brand-sub">Hệ thống quản lý kho</div>
+            </div>
+        </a>
+
+        <div class="wms-nav-section">
+            <div class="wms-nav-label">Điều hướng</div>
+            <a th:href="@{/products}" class="wms-nav-link">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-arrow-left"></i>
+                    <span>Quay lại danh sách kho</span>
+                </span>
+            </a>
+            <a th:href="@{/products/add}"
+               class="wms-nav-link"
+               th:classappend="${!isEdit} ? ' active'">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-plus-circle"></i>
+                    <span>Thêm sản phẩm mới</span>
+                </span>
+            </a>
+            <a th:href="@{/products/low-stock}" class="wms-nav-link">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-bell"></i>
+                    <span>Sản phẩm cần nhập thêm</span>
+                </span>
+            </a>
+        </div>
+
+        <div class="wms-sidebar-footer">
+            <div class="wms-db-pill mb-1">
+                <span class="wms-db-dot"></span>
+                MongoDB · warehouse_db
+            </div>
+            <div>Hỗ trợ thuộc tính linh hoạt NoSQL</div>
+        </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="wms-main">
+        <header class="wms-topbar">
+            <div class="d-flex align-items-center gap-3">
+                <a th:href="@{/products}" class="btn btn-outline-secondary btn-sm px-2 py-1">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+                <div>
+                    <h1 class="wms-page-title" th:text="${pageTitle}">Thêm sản phẩm mới</h1>
+                    <p class="wms-page-subtitle"
+                       th:text="${isEdit ? 'Cập nhật thông tin hàng hóa, định giá và thuộc tính mở rộng trong kho' : 'Khai báo mặt hàng mới để đưa vào quản lý tồn kho'}">
+                    </p>
+                </div>
+            </div>
+            <a th:href="@{/products}" class="btn btn-outline-secondary d-none d-sm-inline-flex align-items-center gap-1">
+                <i class="bi bi-grid"></i>
+                <span>Danh sách kho</span>
+            </a>
+        </header>
+
+        <main class="wms-content">
+            <!-- Validation / Business Error Alert -->
+            <div th:if="${errorMessage}"
+                 class="alert alert-danger d-flex align-items-center gap-2 border-0 shadow-sm mb-4"
+                 role="alert">
+                <i class="bi bi-exclamation-octagon-fill fs-5"></i>
+                <div th:text="${errorMessage}">Lỗi nhập liệu</div>
+            </div>
+
+            <form id="productForm"
+                  th:object="${product}"
+                  th:action="${isEdit} ? @{/products/edit/{id}(id=${product.id})} : @{/products/add}"
+                  method="post">
+
+                <div class="row g-4">
+                    <!-- Left Column: Form Inputs -->
+                    <div class="col-12 col-xl-8">
+                        <!-- Section 1: Basic Information -->
+                        <div class="wms-card p-4 mb-4">
+                            <div class="wms-section-title">
+                                <i class="bi bi-info-circle text-primary"></i>
+                                <span>Thông tin cơ bản</span>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-12 col-md-4">
+                                    <label for="productCode" class="form-label fw-semibold small">
+                                        Mã sản phẩm <span class="text-danger">*</span>
+                                    </label>
+                                    <input id="productCode"
+                                           type="text"
+                                           th:field="*{productCode}"
+                                           class="form-control font-monospace"
+                                           placeholder="VD: SP-001"
+                                           required>
+                                    <div class="form-text">Mã định danh duy nhất (SKU).</div>
+                                </div>
+
+                                <div class="col-12 col-md-8">
+                                    <label for="name" class="form-label fw-semibold small">
+                                        Tên sản phẩm <span class="text-danger">*</span>
+                                    </label>
+                                    <input id="name"
+                                           type="text"
+                                           th:field="*{name}"
+                                           class="form-control"
+                                           placeholder="VD: Chuột không dây Logitech MX Master 3S"
+                                           required>
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="category" class="form-label fw-semibold small">Danh mục</label>
+                                    <input id="category"
+                                           type="text"
+                                           th:field="*{category}"
+                                           list="categorySuggestions"
+                                           class="form-control"
+                                           placeholder="VD: Điện tử, Gia dụng, Văn phòng phẩm...">
+                                    <datalist id="categorySuggestions">
+                                        <option th:each="cat : ${categories}" th:value="${cat}"></option>
+                                    </datalist>
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="brand" class="form-label fw-semibold small">Thương hiệu</label>
+                                    <input id="brand"
+                                           type="text"
+                                           th:field="*{brand}"
+                                           class="form-control"
+                                           placeholder="VD: Sony, Samsung, Dell...">
+                                </div>
+
+                                <div class="col-12">
+                                    <label for="description" class="form-label fw-semibold small">Mô tả chi tiết</label>
+                                    <textarea id="description"
+                                              th:field="*{description}"
+                                              rows="3"
+                                              class="form-control"
+                                              placeholder="Ghi chú thông số, tình trạng hàng, vị trí kệ lưu kho..."></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 2: Pricing & Inventory -->
+                        <div class="wms-card p-4 mb-4">
+                            <div class="wms-section-title">
+                                <i class="bi bi-currency-exchange text-success"></i>
+                                <span>Định giá &amp; Tồn kho</span>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-12 col-md-4">
+                                    <label for="price" class="form-label fw-semibold small">Đơn giá (VNĐ)</label>
+                                    <input id="price"
+                                           type="number"
+                                           th:field="*{price}"
+                                           class="form-control"
+                                           min="0"
+                                           step="any"
+                                           required>
+                                </div>
+
+                                <div class="col-12 col-md-4">
+                                    <label for="quantity" class="form-label fw-semibold small">Số lượng tồn kho</label>
+                                    <input id="quantity"
+                                           type="number"
+                                           th:field="*{quantity}"
+                                           class="form-control"
+                                           min="0"
+                                           required>
+                                    <div class="form-text">≤ 10 sẽ đánh dấu Sắp hết hàng.</div>
+                                </div>
+
+                                <div class="col-12 col-md-4">
+                                    <label for="unit" class="form-label fw-semibold small">Đơn vị tính</label>
+                                    <input id="unit"
+                                           type="text"
+                                           th:field="*{unit}"
+                                           list="unitSuggestions"
+                                           class="form-control"
+                                           placeholder="Cái, Hộp, Thùng, Kg...">
+                                    <datalist id="unitSuggestions">
+                                        <option value="Cái"></option>
+                                        <option value="Chiếc"></option>
+                                        <option value="Hộp"></option>
+                                        <option value="Thùng"></option>
+                                        <option value="Bộ"></option>
+                                        <option value="Kg"></option>
+                                        <option value="Lít"></option>
+                                        <option value="Gói"></option>
+                                    </datalist>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 3: Dynamic MongoDB Attributes -->
+                        <div class="wms-card p-4 mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                                <div class="fw-bold d-flex align-items-center gap-2">
+                                    <i class="bi bi-sliders text-indigo" style="color:#4f46e5;"></i>
+                                    <span>Thuộc tính mở rộng (MongoDB)</span>
+                                </div>
+                                <button type="button" id="addAttributeBtn" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-plus-lg me-1"></i>Thêm thuộc tính
+                                </button>
+                            </div>
+
+                            <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+                                <span class="small text-muted">Gợi ý nhanh:</span>
+                                <button type="button" class="wms-attr-chip" data-attr-key="Màu sắc">+ Màu sắc</button>
+                                <button type="button" class="wms-attr-chip" data-attr-key="Bảo hành">+ Bảo hành</button>
+                                <button type="button" class="wms-attr-chip" data-attr-key="Xuất xứ">+ Xuất xứ</button>
+                                <button type="button" class="wms-attr-chip" data-attr-key="Kích thước">+ Kích thước</button>
+                                <button type="button" class="wms-attr-chip" data-attr-key="Vị trí kệ">+ Vị trí kệ</button>
+                            </div>
+
+                            <div id="attributesList">
+                                <div class="row g-2 align-items-center mb-2 wms-attr-row"
+                                     th:if="${product.attributes != null}"
+                                     th:each="entry : ${product.attributes}">
+                                    <div class="col-5">
+                                        <input type="text"
+                                               name="attrKeys"
+                                               class="form-control"
+                                               placeholder="Tên thuộc tính"
+                                               th:value="${entry.key}">
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="text"
+                                               name="attrValues"
+                                               class="form-control"
+                                               placeholder="Giá trị"
+                                               th:value="${entry.value}">
+                                    </div>
+                                    <div class="col-1 text-end">
+                                        <button type="button" class="wms-icon-btn btn-del remove-attr-btn" title="Xóa dòng">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="emptyAttrHint" class="text-muted small py-2 text-center bg-light rounded-3">
+                                Chưa có thuộc tính tùy biến. Bạn có thể thêm các đặc tả riêng theo từng loại hàng hóa (Màu sắc, RAM, Hạn dùng...).
+                            </div>
+                        </div>
+
+                        <!-- Submit Bar -->
+                        <div class="d-flex justify-content-end gap-2">
+                            <a th:href="@{/products}" class="btn btn-outline-secondary px-4">Hủy bỏ</a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bi bi-check2-circle me-1"></i>
+                                <span th:text="${isEdit ? 'Lưu thay đổi' : 'Lưu sản phẩm vào kho'}">Lưu sản phẩm</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Live Preview Summary -->
+                    <div class="col-12 col-xl-4">
+                        <div class="wms-card p-4 wms-preview-sticky">
+                            <div class="wms-section-title">
+                                <i class="bi bi-eye text-primary"></i>
+                                <span>Xem trước tóm tắt</span>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                                <span class="wms-code-badge" id="previewCode">SP-001</span>
+                                <span class="wms-status-pill status-out" id="previewStatus">
+                                    <span class="wms-status-dot"></span>Hết hàng
+                                </span>
+                            </div>
+
+                            <h3 class="h6 fw-bold mb-3" id="previewName">Tên sản phẩm mới</h3>
+
+                            <div class="d-flex justify-content-between py-2 border-bottom small">
+                                <span class="text-muted">Danh mục</span>
+                                <span class="fw-medium" id="previewCategory">Chưa phân loại</span>
+                            </div>
+                            <div class="d-flex justify-content-between py-2 border-bottom small">
+                                <span class="text-muted">Thương hiệu</span>
+                                <span class="fw-medium" id="previewBrand">—</span>
+                            </div>
+                            <div class="d-flex justify-content-between py-2 border-bottom small">
+                                <span class="text-muted">Đơn giá</span>
+                                <span class="fw-semibold text-primary" id="previewPrice">0 đ</span>
+                            </div>
+                            <div class="d-flex justify-content-between py-2 border-bottom small">
+                                <span class="text-muted">Số lượng tồn</span>
+                                <span class="fw-semibold" id="previewQty">0</span>
+                            </div>
+
+                            <div class="mt-3 p-3 rounded-3 bg-primary bg-opacity-10 d-flex justify-content-between align-items-center">
+                                <span class="small fw-semibold text-primary">Tổng giá trị tồn</span>
+                                <span class="fw-bold fs-5 text-primary" id="previewTotal">0 đ</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </main>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/warehouse.js}"></script>
+</body>
+</html>

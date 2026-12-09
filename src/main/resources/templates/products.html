@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản Lý Kho Hàng — Warehouse Management</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link th:href="@{/css/warehouse.css}" rel="stylesheet">
+</head>
+<body>
+
+<div class="wms-shell">
+    <!-- ===== Desktop Sidebar ===== -->
+    <aside class="wms-sidebar">
+        <a th:href="@{/products}" class="wms-brand">
+            <div class="wms-brand-icon">
+                <i class="bi bi-boxes"></i>
+            </div>
+            <div>
+                <div class="wms-brand-title">Warehouse Pro</div>
+                <div class="wms-brand-sub">Hệ thống quản lý kho</div>
+            </div>
+        </a>
+
+        <div class="wms-nav-section">
+            <div class="wms-nav-label">Quản lý tồn kho</div>
+
+            <a th:href="@{/products}"
+               class="wms-nav-link"
+               th:classappend="${#strings.isEmpty(selectedStatus) and #strings.isEmpty(selectedCategory)} ? ' active'">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-grid-1x2-fill"></i>
+                    <span>Tất cả sản phẩm</span>
+                </span>
+                <span class="wms-nav-badge" th:text="${stats.totalProducts}">0</span>
+            </a>
+
+            <a th:href="@{/products(status='in')}"
+               class="wms-nav-link"
+               th:classappend="${selectedStatus == 'in'} ? ' active'">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-check-circle"></i>
+                    <span>Còn hàng (&gt;10)</span>
+                </span>
+                <span class="wms-nav-badge badge-emerald" th:text="${stats.inStockCount}">0</span>
+            </a>
+
+            <a th:href="@{/products(status='low')}"
+               class="wms-nav-link"
+               th:classappend="${selectedStatus == 'low'} ? ' active'">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <span>Sắp hết (1–10)</span>
+                </span>
+                <span class="wms-nav-badge badge-amber" th:text="${stats.lowStockCount}">0</span>
+            </a>
+
+            <a th:href="@{/products(status='out')}"
+               class="wms-nav-link"
+               th:classappend="${selectedStatus == 'out'} ? ' active'">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-x-octagon"></i>
+                    <span>Hết hàng (0)</span>
+                </span>
+                <span class="wms-nav-badge badge-rose" th:text="${stats.outOfStockCount}">0</span>
+            </a>
+
+            <a th:href="@{/products/low-stock}"
+               class="wms-nav-link"
+               th:classappend="${selectedStatus == 'alert'} ? ' active'">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-bell"></i>
+                    <span>Cần nhập thêm</span>
+                </span>
+                <span class="wms-nav-badge badge-amber" th:text="${stats.alertStockCount}">0</span>
+            </a>
+        </div>
+
+        <div class="wms-nav-section">
+            <div class="wms-nav-label">Thao tác nhanh</div>
+
+            <a th:href="@{/products/add}" class="wms-nav-link">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-plus-circle"></i>
+                    <span>Thêm sản phẩm mới</span>
+                </span>
+            </a>
+
+            <a th:href="@{/products/export(keyword=${keyword}, category=${selectedCategory}, status=${selectedStatus}, sort=${selectedSort})}"
+               class="wms-nav-link">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-file-earmark-spreadsheet"></i>
+                    <span>Xuất báo cáo CSV</span>
+                </span>
+            </a>
+        </div>
+
+        <div class="wms-nav-section" th:if="${!#maps.isEmpty(stats.categoryCounts)}">
+            <div class="wms-nav-label">Danh mục hàng hóa</div>
+
+            <a th:each="entry : ${stats.categoryCounts}"
+               th:href="@{/products(category=${entry.key})}"
+               class="wms-nav-link"
+               th:classappend="${selectedCategory != '' and #strings.equalsIgnoreCase(selectedCategory, entry.key)} ? ' active'">
+                <span class="wms-nav-link-left">
+                    <i class="bi bi-tag"></i>
+                    <span th:text="${entry.key}">Danh mục</span>
+                </span>
+                <span class="wms-nav-badge" th:text="${entry.value}">0</span>
+            </a>
+        </div>
+
+        <div class="wms-sidebar-footer">
+            <div class="wms-db-pill mb-1">
+                <span class="wms-db-dot"></span>
+                MongoDB · warehouse_db
+            </div>
+            <div>Spring Boot &amp; Spring Data</div>
+        </div>
+    </aside>
+
+    <!-- ===== Mobile Offcanvas Sidebar ===== -->
+    <div class="offcanvas offcanvas-start wms-offcanvas" tabindex="-1" id="mobileSidebar">
+        <div class="offcanvas-header border-bottom border-secondary border-opacity-25">
+            <div class="d-flex align-items-center gap-2 text-white">
+                <div class="wms-brand-icon" style="width:34px;height:34px;font-size:1rem;">
+                    <i class="bi bi-boxes"></i>
+                </div>
+                <span class="fw-bold">Warehouse Pro</span>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+        </div>
+        <div class="offcanvas-body p-2">
+            <div class="wms-nav-label mt-2">Quản lý tồn kho</div>
+            <a th:href="@{/products}" class="wms-nav-link">
+                <span class="wms-nav-link-left"><i class="bi bi-grid-1x2-fill"></i><span>Tất cả sản phẩm</span></span>
+                <span class="wms-nav-badge" th:text="${stats.totalProducts}">0</span>
+            </a>
+            <a th:href="@{/products(status='in')}" class="wms-nav-link">
+                <span class="wms-nav-link-left"><i class="bi bi-check-circle"></i><span>Còn hàng (&gt;10)</span></span>
+                <span class="wms-nav-badge badge-emerald" th:text="${stats.inStockCount}">0</span>
+            </a>
+            <a th:href="@{/products(status='low')}" class="wms-nav-link">
+                <span class="wms-nav-link-left"><i class="bi bi-exclamation-triangle"></i><span>Sắp hết (1–10)</span></span>
+                <span class="wms-nav-badge badge-amber" th:text="${stats.lowStockCount}">0</span>
+            </a>
+            <a th:href="@{/products(status='out')}" class="wms-nav-link">
+                <span class="wms-nav-link-left"><i class="bi bi-x-octagon"></i><span>Hết hàng (0)</span></span>
+                <span class="wms-nav-badge badge-rose" th:text="${stats.outOfStockCount}">0</span>
+            </a>
+            <div class="wms-nav-label mt-3">Thao tác</div>
+            <a th:href="@{/products/add}" class="wms-nav-link">
+                <span class="wms-nav-link-left"><i class="bi bi-plus-circle"></i><span>Thêm sản phẩm mới</span></span>
+            </a>
+            <a th:href="@{/products/export(keyword=${keyword}, category=${selectedCategory}, status=${selectedStatus}, sort=${selectedSort})}"
+               class="wms-nav-link">
+                <span class="wms-nav-link-left"><i class="bi bi-file-earmark-spreadsheet"></i><span>Xuất báo cáo CSV</span></span>
+            </a>
+        </div>
+    </div>
+
+    <!-- ===== Main Workspace ===== -->
+    <div class="wms-main">
+        <!-- Top Header -->
+        <header class="wms-topbar">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-outline-secondary d-lg-none px-2 py-1"
+                        type="button"
+                        data-bs-toggle="offcanvas"
+                        data-bs-target="#mobileSidebar"
+                        aria-label="Mở menu">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <div>
+                    <h1 class="wms-page-title">Tổng quan kho hàng</h1>
+                    <p class="wms-page-subtitle">Theo dõi danh mục, biến động tồn kho và giá trị hàng hóa theo thời gian thực</p>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <a th:href="@{/products/export(keyword=${keyword}, category=${selectedCategory}, status=${selectedStatus}, sort=${selectedSort})}"
+                   class="btn btn-outline-secondary d-none d-sm-inline-flex align-items-center gap-1">
+                    <i class="bi bi-download"></i>
+                    <span>Xuất CSV</span>
+                </a>
+                <a th:href="@{/products/add}"
+                   class="btn btn-primary d-inline-flex align-items-center gap-1 shadow-sm">
+                    <i class="bi bi-plus-lg"></i>
+                    <span>Thêm sản phẩm</span>
+                </a>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="wms-content">
+            <!-- Flash Notifications -->
+            <div th:if="${successMessage}"
+                 class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 border-0 shadow-sm wms-auto-dismiss mb-4"
+                 role="alert">
+                <i class="bi bi-check-circle-fill fs-5"></i>
+                <div th:text="${successMessage}">Thành công</div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+            </div>
+
+            <div th:if="${errorMessage}"
+                 class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 border-0 shadow-sm wms-auto-dismiss mb-4"
+                 role="alert">
+                <i class="bi bi-exclamation-octagon-fill fs-5"></i>
+                <div th:text="${errorMessage}">Có lỗi xảy ra</div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+            </div>
+
+            <!-- KPI Summary Row -->
+            <section class="row g-3 mb-4">
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <a th:href="@{/products}" class="wms-kpi-link">
+                        <div class="wms-kpi-card">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <div class="wms-kpi-label">Tổng mặt hàng</div>
+                                    <div class="wms-kpi-value" th:text="${stats.totalProducts}">0</div>
+                                </div>
+                                <div class="wms-kpi-icon kpi-blue">
+                                    <i class="bi bi-box-seam"></i>
+                                </div>
+                            </div>
+                            <div class="wms-kpi-meta">
+                                <span><i class="bi bi-tags me-1"></i><strong th:text="${stats.categoryCount}">0</strong> danh mục</span>
+                                <span>·</span>
+                                <span class="text-success"><strong th:text="${stats.inStockCount}">0</strong> còn nhiều</span>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="wms-kpi-card">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <div class="wms-kpi-label">Tổng số lượng tồn</div>
+                                <div class="wms-kpi-value"
+                                     th:text="${#numbers.formatInteger(stats.totalQuantity, 1, 'COMMA')}">0</div>
+                            </div>
+                            <div class="wms-kpi-icon kpi-emerald">
+                                <i class="bi bi-layers"></i>
+                            </div>
+                        </div>
+                        <div class="wms-kpi-meta">
+                            <span>Tổng đơn vị lưu kho hiện tại</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="wms-kpi-card">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <div class="wms-kpi-label">Tổng giá trị kho</div>
+                                <div class="wms-kpi-value">
+                                    <span th:text="${stats.totalInventoryValue % 1 == 0 ? #numbers.formatDecimal(stats.totalInventoryValue, 1, 'COMMA', 0, 'POINT') : #numbers.formatDecimal(stats.totalInventoryValue, 1, 'COMMA', 2, 'POINT')}">0</span>
+                                    <small class="fs-6 fw-semibold text-muted">đ</small>
+                                </div>
+                            </div>
+                            <div class="wms-kpi-icon kpi-indigo">
+                                <i class="bi bi-cash-stack"></i>
+                            </div>
+                        </div>
+                        <div class="wms-kpi-meta">
+                            <span>Tính theo Đơn giá × Tồn kho</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <a th:href="@{/products/low-stock}" class="wms-kpi-link">
+                        <div class="wms-kpi-card">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <div class="wms-kpi-label">Cảnh báo tồn kho</div>
+                                    <div class="wms-kpi-value"
+                                         th:classappend="${stats.alertStockCount > 0} ? ' text-danger'"
+                                         th:text="${stats.alertStockCount}">0</div>
+                                </div>
+                                <div class="wms-kpi-icon kpi-amber">
+                                    <i class="bi bi-exclamation-triangle"></i>
+                                </div>
+                            </div>
+                            <div class="wms-kpi-meta">
+                                <span class="text-warning-emphasis"><strong th:text="${stats.lowStockCount}">0</strong> sắp hết</span>
+                                <span>·</span>
+                                <span class="text-danger"><strong th:text="${stats.outOfStockCount}">0</strong> hết hàng</span>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </section>
+
+            <!-- Filter & Search Card -->
+            <section class="wms-card wms-filter-bar mb-4">
+                <form th:action="@{/products}" method="get" class="row g-2 align-items-end">
+                    <div class="col-12 col-lg-4">
+                        <label for="keywordInput" class="form-label small fw-semibold text-muted mb-1">Tìm kiếm</label>
+                        <div class="wms-search-wrap">
+                            <i class="bi bi-search"></i>
+                            <input id="keywordInput"
+                                   type="text"
+                                   name="keyword"
+                                   class="form-control"
+                                   placeholder="Tên sản phẩm, mã SP, thương hiệu..."
+                                   th:value="${keyword}">
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <label for="categoryFilter" class="form-label small fw-semibold text-muted mb-1">Danh mục</label>
+                        <select id="categoryFilter" name="category" class="form-select">
+                            <option value="">Tất cả danh mục</option>
+                            <option th:each="cat : ${categories}"
+                                    th:value="${cat}"
+                                    th:text="${cat}"
+                                    th:selected="${selectedCategory != '' and #strings.equalsIgnoreCase(selectedCategory, cat)}">
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <label for="statusFilter" class="form-label small fw-semibold text-muted mb-1">Trạng thái</label>
+                        <select id="statusFilter" name="status" class="form-select">
+                            <option value="" th:selected="${selectedStatus == ''}">Tất cả trạng thái</option>
+                            <option value="in" th:selected="${selectedStatus == 'in'}">Còn hàng (&gt;10)</option>
+                            <option value="low" th:selected="${selectedStatus == 'low'}">Sắp hết (1–10)</option>
+                            <option value="out" th:selected="${selectedStatus == 'out'}">Hết hàng (0)</option>
+                            <option value="alert" th:selected="${selectedStatus == 'alert'}">Cần nhập (≤10)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-md-4 col-lg-2">
+                        <label for="sortFilter" class="form-label small fw-semibold text-muted mb-1">Sắp xếp</label>
+                        <select id="sortFilter" name="sort" class="form-select">
+                            <option value="newest" th:selected="${selectedSort == 'newest'}">Mới cập nhật</option>
+                            <option value="name_asc" th:selected="${selectedSort == 'name_asc'}">Tên A → Z</option>
+                            <option value="name_desc" th:selected="${selectedSort == 'name_desc'}">Tên Z → A</option>
+                            <option value="price_asc" th:selected="${selectedSort == 'price_asc'}">Giá thấp → cao</option>
+                            <option value="price_desc" th:selected="${selectedSort == 'price_desc'}">Giá cao → thấp</option>
+                            <option value="qty_asc" th:selected="${selectedSort == 'qty_asc'}">Tồn kho ít → nhiều</option>
+                            <option value="qty_desc" th:selected="${selectedSort == 'qty_desc'}">Tồn kho nhiều → ít</option>
+                            <option value="code_asc" th:selected="${selectedSort == 'code_asc'}">Mã SP A → Z</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-lg-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary flex-grow-1">
+                            <i class="bi bi-funnel me-1"></i>Lọc
+                        </button>
+                        <a th:if="${hasActiveFilters}"
+                           th:href="@{/products}"
+                           class="btn btn-outline-secondary"
+                           title="Xóa bộ lọc"
+                           data-bs-toggle="tooltip">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </a>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Product Data Table Card -->
+            <section class="wms-card overflow-hidden">
+                <div class="wms-table-header">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <h2 class="h6 fw-bold mb-0">Danh sách sản phẩm</h2>
+                        <span class="badge rounded-pill text-bg-light border text-secondary">
+                            Hiển thị <strong th:text="${#lists.size(products)}">0</strong> / <span th:text="${stats.totalProducts}">0</span> mặt hàng
+                        </span>
+                        <span th:if="${!#strings.isEmpty(selectedCategory)}" class="badge rounded-pill text-bg-primary bg-opacity-10 text-primary">
+                            Danh mục: <span th:text="${selectedCategory}"></span>
+                        </span>
+                        <span th:if="${!#strings.isEmpty(keyword)}" class="badge rounded-pill text-bg-info bg-opacity-10 text-info-emphasis">
+                            Từ khóa: "<span th:text="${keyword}"></span>"
+                        </span>
+                    </div>
+
+                    <div class="small text-muted d-none d-md-block">
+                        <i class="bi bi-info-circle me-1"></i>Bấm <i class="bi bi-arrow-left-right mx-1"></i> để nhập/xuất kho nhanh
+                    </div>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(products)}">
+                    <table class="table wms-table align-middle">
+                        <thead>
+                        <tr>
+                            <th>Sản phẩm</th>
+                            <th>Danh mục &amp; Hãng</th>
+                            <th class="text-end">Đơn giá</th>
+                            <th>Tồn kho</th>
+                            <th>Trạng thái</th>
+                            <th class="d-none d-xl-table-cell">Cập nhật</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="product : ${products}">
+                            <!-- Product info -->
+                            <td>
+                                <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                                    <span class="wms-code-badge" th:text="${product.productCode}">SP001</span>
+                                    <span class="wms-attr-count"
+                                          th:if="${product.attributes != null and !#maps.isEmpty(product.attributes)}"
+                                          th:text="'+' + ${#maps.size(product.attributes)} + ' thuộc tính'">
+                                    </span>
+                                </div>
+                                <div class="wms-product-name" th:text="${product.name}">Tên sản phẩm</div>
+                                <div class="wms-product-desc"
+                                     th:if="${!#strings.isEmpty(product.description)}"
+                                     th:text="${product.description}">Mô tả</div>
+
+                                <!-- Safely escaped attributes HTML block for Detail Modal -->
+                                <div class="d-none product-attrs-template"
+                                     th:if="${product.attributes != null and !#maps.isEmpty(product.attributes)}">
+                                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom small"
+                                         th:each="attr : ${product.attributes}">
+                                        <span class="text-muted fw-medium" th:text="${attr.key}">Key</span>
+                                        <span class="fw-semibold text-dark text-end ms-3" th:text="${attr.value}">Value</span>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <!-- Category & Brand -->
+                            <td>
+                                <div class="mb-1">
+                                    <a th:if="${!#strings.isEmpty(product.category)}"
+                                       th:href="@{/products(category=${product.category})}"
+                                       class="wms-cat-chip">
+                                        <i class="bi bi-tag-fill opacity-50" style="font-size:0.68rem;"></i>
+                                        <span th:text="${product.category}">Danh mục</span>
+                                    </a>
+                                    <span th:if="${#strings.isEmpty(product.category)}" class="text-muted small">Chưa phân loại</span>
+                                </div>
+                                <div class="small text-muted"
+                                     th:text="${!#strings.isEmpty(product.brand) ? product.brand : '—'}">Thương hiệu</div>
+                            </td>
+
+                            <!-- Price & Line Value -->
+                            <td class="text-end text-nowrap">
+                                <div class="fw-semibold text-dark">
+                                    <span th:text="${product.price % 1 == 0 ? #numbers.formatDecimal(product.price, 1, 'COMMA', 0, 'POINT') : #numbers.formatDecimal(product.price, 1, 'COMMA', 2, 'POINT')}">0</span>
+                                    <span class="small text-muted">đ</span>
+                                </div>
+                                <div class="small text-muted" style="font-size:0.75rem;">
+                                    Tổng:
+                                    <span th:with="lineVal=${product.price * product.quantity}"
+                                          th:text="${lineVal % 1 == 0 ? #numbers.formatDecimal(lineVal, 1, 'COMMA', 0, 'POINT') : #numbers.formatDecimal(lineVal, 1, 'COMMA', 2, 'POINT')}">0</span> đ
+                                </div>
+                            </td>
+
+                            <!-- Stock Quantity + Bar -->
+                            <td class="text-nowrap">
+                                <div class="d-flex align-items-baseline gap-1">
+                                    <span class="fw-bold fs-6" th:text="${product.quantity}">0</span>
+                                    <span class="small text-muted"
+                                          th:text="${!#strings.isEmpty(product.unit) ? product.unit : 'đv'}">cái</span>
+                                </div>
+                                <div class="wms-stock-bar">
+                                    <div class="wms-stock-bar-fill"
+                                         th:style="'width:' + ${product.quantity == 0 ? 4 : (product.quantity >= 50 ? 100 : product.quantity * 2)} + '%'"
+                                         th:classappend="${product.quantity == 0 ? ' bg-danger' : (product.quantity <= 10 ? ' bg-warning' : ' bg-success')}">
+                                    </div>
+                                </div>
+                            </td>
+
+                            <!-- Stock Status Pill -->
+                            <td>
+                                <span th:if="${product.quantity == 0}" class="wms-status-pill status-out">
+                                    <span class="wms-status-dot"></span>Hết hàng
+                                </span>
+                                <span th:if="${product.quantity > 0 and product.quantity <= 10}" class="wms-status-pill status-low">
+                                    <span class="wms-status-dot"></span>Sắp hết
+                                </span>
+                                <span th:if="${product.quantity > 10}" class="wms-status-pill status-in">
+                                    <span class="wms-status-dot"></span>Còn hàng
+                                </span>
+                            </td>
+
+                            <!-- Updated Date -->
+                            <td class="d-none d-xl-table-cell text-nowrap small text-muted">
+                                <span th:text="${product.updatedAt != null ? #temporals.format(product.updatedAt, 'dd/MM/yyyy HH:mm') : (product.createdAt != null ? #temporals.format(product.createdAt, 'dd/MM/yyyy HH:mm') : '—')}">—</span>
+                            </td>
+
+                            <!-- Row Actions -->
+                            <td class="text-end text-nowrap">
+                                <div class="wms-action-group">
+                                    <button type="button"
+                                            class="wms-icon-btn btn-view"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#productDetailModal"
+                                            title="Xem chi tiết"
+                                            th:attr="data-code=${product.productCode},
+                                                     data-name=${product.name},
+                                                     data-category=${product.category},
+                                                     data-brand=${product.brand},
+                                                     data-price=${product.price},
+                                                     data-quantity=${product.quantity},
+                                                     data-unit=${product.unit},
+                                                     data-description=${product.description},
+                                                     data-created-at=${product.createdAt != null ? #temporals.format(product.createdAt, 'dd/MM/yyyy HH:mm') : '—'},
+                                                     data-updated-at=${product.updatedAt != null ? #temporals.format(product.updatedAt, 'dd/MM/yyyy HH:mm') : '—'},
+                                                     data-edit-url=@{/products/edit/{id}(id=${product.id})}">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+
+                                    <button type="button"
+                                            class="wms-icon-btn btn-stock"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#stockAdjustModal"
+                                            title="Nhập / Xuất kho nhanh"
+                                            th:attr="data-code=${product.productCode},
+                                                     data-name=${product.name},
+                                                     data-quantity=${product.quantity},
+                                                     data-unit=${product.unit},
+                                                     data-stock-url=@{/products/stock/{id}(id=${product.id})}">
+                                        <i class="bi bi-arrow-left-right"></i>
+                                    </button>
+
+                                    <a th:href="@{/products/edit/{id}(id=${product.id})}"
+                                       class="wms-icon-btn btn-edit"
+                                       data-bs-toggle="tooltip"
+                                       title="Chỉnh sửa sản phẩm">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+
+                                    <button type="button"
+                                            class="wms-icon-btn btn-del"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#deleteConfirmModal"
+                                            title="Xóa sản phẩm"
+                                            th:attr="data-code=${product.productCode},
+                                                     data-name=${product.name},
+                                                     data-delete-url=@{/products/delete/{id}(id=${product.id})}">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div class="wms-empty-state" th:if="${#lists.isEmpty(products)}">
+                    <div class="wms-empty-icon">
+                        <i class="bi bi-inbox"></i>
+                    </div>
+                    <h3 class="h6 fw-bold mb-1"
+                        th:text="${hasActiveFilters ? 'Không tìm thấy sản phẩm phù hợp' : 'Kho hàng hiện chưa có sản phẩm nào'}">
+                        Không có sản phẩm
+                    </h3>
+                    <p class="text-muted small mb-3"
+                       th:text="${hasActiveFilters ? 'Hãy thử thay đổi từ khóa hoặc xóa bộ lọc đang áp dụng.' : 'Bắt đầu thêm sản phẩm đầu tiên vào cơ sở dữ liệu warehouse_db.'}">
+                    </p>
+                    <div class="d-flex justify-content-center gap-2">
+                        <a th:if="${hasActiveFilters}" th:href="@{/products}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Xóa bộ lọc
+                        </a>
+                        <a th:href="@{/products/add}" class="btn btn-primary">
+                            <i class="bi bi-plus-lg me-1"></i>Thêm sản phẩm mới
+                        </a>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- ===== Modal 1: Product Details ===== -->
+<div class="modal fade" id="productDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="wms-code-badge" id="detailCode">SP001</span>
+                        <span id="detailStatusBadge" class="wms-status-pill status-in">Còn hàng</span>
+                    </div>
+                    <h5 class="modal-title fw-bold" id="detailName">Chi tiết sản phẩm</h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="wms-detail-grid mb-3">
+                    <div class="wms-detail-item">
+                        <div class="wms-detail-label">Danh mục</div>
+                        <div class="wms-detail-value" id="detailCategory">—</div>
+                    </div>
+                    <div class="wms-detail-item">
+                        <div class="wms-detail-label">Thương hiệu</div>
+                        <div class="wms-detail-value" id="detailBrand">—</div>
+                    </div>
+                    <div class="wms-detail-item">
+                        <div class="wms-detail-label">Đơn giá</div>
+                        <div class="wms-detail-value text-primary" id="detailPrice">0 đ</div>
+                    </div>
+                    <div class="wms-detail-item">
+                        <div class="wms-detail-label">Số lượng tồn &amp; Giá trị</div>
+                        <div class="wms-detail-value">
+                            <span id="detailQuantity">0</span>
+                            <span class="text-muted fw-normal small ms-1">(<span id="detailTotalValue">0 đ</span>)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="wms-detail-label mb-1">Mô tả sản phẩm</div>
+                    <div class="p-3 bg-light rounded-3 small text-secondary" id="detailDescription">—</div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="wms-detail-label mb-1">Thuộc tính mở rộng (MongoDB Attributes)</div>
+                    <div class="p-3 bg-light rounded-3" id="detailAttributesBody">
+                        <div class="text-muted small">Chưa có thuộc tính mở rộng.</div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between text-muted small pt-2 border-top flex-wrap gap-2">
+                    <span><i class="bi bi-calendar-plus me-1"></i>Tạo lúc: <strong id="detailCreatedAt">—</strong></span>
+                    <span><i class="bi bi-clock-history me-1"></i>Cập nhật: <strong id="detailUpdatedAt">—</strong></span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                <a id="detailEditLink" href="#" class="btn btn-primary">
+                    <i class="bi bi-pencil me-1"></i>Chỉnh sửa sản phẩm
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== Modal 2: Quick Stock Adjustment ===== -->
+<div class="modal fade" id="stockAdjustModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="stockAdjustForm" method="post">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0">Điều chỉnh tồn kho</h5>
+                        <div class="small text-muted mt-1">
+                            <span class="wms-code-badge me-1" id="stockProductCode">SP001</span>
+                            <span id="stockProductName">Tên sản phẩm</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex justify-content-between align-items-center bg-light rounded-3 px-3 py-2 mb-3">
+                        <span class="small text-muted fw-medium">Tồn kho hiện tại</span>
+                        <span class="fw-bold fs-5 text-dark" id="stockCurrentQty">0</span>
+                    </div>
+
+                    <label class="form-label small fw-semibold text-muted">Chọn loại thao tác</label>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <input type="radio" class="btn-check" name="actionType" id="stockModeIn" value="in" checked>
+                            <label class="wms-stock-mode-card w-100" for="stockModeIn">
+                                <i class="bi bi-box-arrow-in-down d-block fs-5 text-success mb-1"></i>
+                                <span class="small">Nhập kho (+)</span>
+                            </label>
+                        </div>
+                        <div class="col-4">
+                            <input type="radio" class="btn-check" name="actionType" id="stockModeOut" value="out">
+                            <label class="wms-stock-mode-card w-100" for="stockModeOut">
+                                <i class="bi bi-box-arrow-up d-block fs-5 text-danger mb-1"></i>
+                                <span class="small">Xuất kho (-)</span>
+                            </label>
+                        </div>
+                        <div class="col-4">
+                            <input type="radio" class="btn-check" name="actionType" id="stockModeSet" value="set">
+                            <label class="wms-stock-mode-card w-100" for="stockModeSet">
+                                <i class="bi bi-clipboard-check d-block fs-5 text-primary mb-1"></i>
+                                <span class="small">Kiểm kê (=)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="stockAmountInput" class="form-label small fw-semibold text-muted">Số lượng</label>
+                        <input id="stockAmountInput"
+                               type="number"
+                               name="amount"
+                               class="form-control form-control-lg fw-bold"
+                               min="1"
+                               value="1"
+                               required>
+                    </div>
+
+                    <div id="stockPreviewBox" class="alert alert-primary small mb-0"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button id="stockAdjustSubmitBtn" type="submit" class="btn btn-primary">
+                        <i class="bi bi-check2-circle me-1"></i>Xác nhận cập nhật
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ===== Modal 3: Confirm Delete ===== -->
+<div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <form id="deleteConfirmForm" method="post">
+                <div class="modal-body text-center p-4">
+                    <div class="mx-auto mb-3 d-grid"
+                         style="width:56px;height:56px;border-radius:16px;background:#fff1f2;color:#e11d48;place-items:center;font-size:1.5rem;">
+                        <i class="bi bi-trash3"></i>
+                    </div>
+                    <h5 class="fw-bold mb-2">Xác nhận xóa?</h5>
+                    <p class="small text-muted mb-1">
+                        Bạn sắp xóa sản phẩm <strong class="text-dark" id="deleteProductName"></strong>
+                        (<span class="fw-semibold" id="deleteProductCode"></span>).
+                    </p>
+                    <p class="small text-danger mb-4">Hành động này không thể hoàn tác.</p>
+                    <div class="d-flex gap-2 justify-content-center">
+                        <button type="button" class="btn btn-outline-secondary flex-grow-1" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-danger flex-grow-1">Xóa ngay</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/warehouse.js}"></script>
+</body>
+</html>
